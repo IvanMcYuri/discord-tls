@@ -5,7 +5,7 @@ const MAKE_WEBHOOK_URL = process.env.MAKE_WEBHOOK_URL;
 const ROLE_PERSIST_WEBHOOK_URL = process.env.ROLE_PERSIST_WEBHOOK_URL || process.env.MAKE_WEBHOOK_URL;
 
 // Архивный канал, куда бот пересылает медиа для последующего Get a Message в Make
-const ARCHIVE_CHANNEL_ID = "1579336153474146424";
+const ARCHIVE_CHANNEL_ID = "1579373938146938940";
 
 // 3 роли для функции Role Persist
 const TRACKED_ROLES = [
