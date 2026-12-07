@@ -138,7 +138,7 @@ client.on("messageCreate", async (message) => {
     try {
       await message.delete();
       const warn = await message.channel.send({
-        content: `⚠️ <@${message.author.id}>, chat is only for media // чатъ​ только для ​медіа​ !`
+        content: `⚠️ <@${message.author.id}>, chat is only for media​ !`
       });
       setTimeout(() => warn.delete().catch(() => {}), 10000);
     } catch (err) {
@@ -174,7 +174,7 @@ client.on("messageCreate", async (message) => {
 
     // 4. Отправляем временное уведомление автору в исходный тред и удаляем через 10 сек
     const notice = await message.channel.send({
-      content: `⏳ <@${message.author.id}>, your request for post has been accepted and is under review by the moderators !\n// ваша заявка на публикацію принята и находится на разсмотрѣніи модераторами !`
+      content: `⏳ <@${message.author.id}>, your request for post has been accepted and is under review by the moderators !`
     });
     setTimeout(() => notice.delete().catch(() => {}), 10000);
 
