@@ -22,7 +22,9 @@ const WATCHED_FORUM_THREADS = {
   "1540162019460907089": { category: "ass" },
   "1537362422342357023": { category: "tits" },
   "1537352845265739816": { category: "sex" },
-  "1540161811968434276": { category: "oral" }
+  "1540161811968434276": { category: "oral" },
+  "1536648141305020427": { category: "music" },
+  "1549569491053187072": { category: "memes" }
 };
 
 const client = new Client({
