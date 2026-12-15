@@ -14,7 +14,7 @@ const TRACKED_ROLES = [
   "1466452519247941662"
 ];
 
-// Отслеживаемые треды / форумы (9 категорий)
+// Отслеживаемые треды / форумы (7 категорий)
 const WATCHED_FORUM_THREADS = {
   "1536981195810930808": { category: "beauty" },
   "1540122247661092916": { category: "pussy" },
@@ -99,25 +99,7 @@ client.on("guildMemberAdd", async (member) => {
 });
 
 // =========================================================================
-// ВСПОМОГАТЕЛЬНАЯ ФУНКЦИЯ: ИЗВЛЕЧЕНИЕ GIF И МЕДИА-ССЫЛОК ИЗ ТЕКСТА
-// =========================================================================
-function extractMediaLinksFromText(text) {
-  if (!text) return [];
-  const urlRegex = /(https?:\/\/[^\s<>()]+)/gi;
-  const urls = text.match(urlRegex) || [];
-
-  return urls.filter((url) => {
-    const lower = url.toLowerCase();
-    // Прямые ссылки на GIF/медиа (в том числе с query-параметрами после расширения)
-    const hasMediaExt = /\.(gif|gifv|webp|mp4|webm|mov|png|jpe?g)(\?|#|$)/i.test(lower);
-    // Популярные GIF-платформы, у которых в ссылке может не быть .gif
-    const isGifHost = /(tenor\.com\/view|tenor\.com\/|giphy\.com\/gifs|media\.giphy\.com|imgur\.com\/|redgifs\.com\/|gfycat\.com\/)/i.test(lower);
-    return hasMediaExt || isGifHost;
-  });
-}
-
-// =========================================================================
-// 3. ПРЕДМОДЕРАЦИЯ МЕДИА: ПЕРЕСЫЛКА В АРХИВ + MAKE
+// 3. ПРЕДМОДЕРАЦИЯ МЕДИА: ПЕРЕСЫЛКА В АРХИВ 1579336153474146424 + MAKE
 // =========================================================================
 client.on("messageCreate", async (message) => {
   if (message.author?.bot || message.webhookId || message.system) return;
@@ -128,13 +110,13 @@ client.on("messageCreate", async (message) => {
 
   if (!threadConfig) return;
 
-  // Учитываем пересланные посты (messageSnapshots) и обычные посты
+  // Учитываем пересланные посты (messageSnapshots) и обычные посты (в т.ч. с несколькими файлами)
   const forwarded = message.messageSnapshots?.first();
   const targetAttachments = forwarded ? forwarded.attachments : message.attachments;
   const targetEmbeds = forwarded ? forwarded.embeds : message.embeds;
   const targetContent = forwarded ? forwarded.content : message.content;
 
-  // 1) Файлы вложений (включая загруженные .gif файлы)
+  // Собираем файлы вложений (с сохранением оригинальных имён файлов)
   const filesToForward = targetAttachments
     ? [...targetAttachments.values()].map((a) => ({
         attachment: a.url,
@@ -142,19 +124,15 @@ client.on("messageCreate", async (message) => {
       }))
     : [];
 
-  // 2) Медиа-ссылки из уже сгенерированных эмбедов
+  // Собираем медиа-ссылки из эмбедов (если медиа вставлено ссылкой)
   const embedMediaUrls = targetEmbeds
     ? targetEmbeds
-        .map((e) => e.video?.url || e.image?.url || e.thumbnail?.url || e.url)
+        .map((e) => e.video?.url || e.image?.url || e.thumbnail?.url)
         .filter(Boolean)
     : [];
 
-  // 3) Любые GIF / медиа-ссылки прямо из текста сообщения (до генерации эмбеда)
-  const textMediaUrls = extractMediaLinksFromText(targetContent);
-
-  const linkUrls = [...new Set([...embedMediaUrls, ...textMediaUrls])];
   const allMediaUrls = [
-    ...new Set([...filesToForward.map((f) => f.attachment), ...linkUrls])
+    ...new Set([...filesToForward.map((f) => f.attachment), ...embedMediaUrls])
   ];
 
   // Если медиа нет (просто текст) — удаляем сообщение и выводим временное предупреждение
@@ -162,7 +140,7 @@ client.on("messageCreate", async (message) => {
     try {
       await message.delete();
       const warn = await message.channel.send({
-        content: `⚠️ <@${message.author.id}>, chat is only for media !`
+        content: `⚠️ <@${message.author.id}>, chat is only for media​ !`
       });
       setTimeout(() => warn.delete().catch(() => {}), 10000);
     } catch (err) {
@@ -172,6 +150,7 @@ client.on("messageCreate", async (message) => {
   }
 
   try {
+    // 1. Получаем архивный канал 1579336153474146424
     const archiveChannel =
       message.guild.channels.cache.get(ARCHIVE_CHANNEL_ID) ||
       (await message.guild.channels.fetch(ARCHIVE_CHANNEL_ID));
@@ -181,35 +160,27 @@ client.on("messageCreate", async (message) => {
       return;
     }
 
-    // Пересылаем медиа в архив: если ссылка уже была в targetContent — не дублируем её
-    const missingLinks =
-      filesToForward.length === 0
-        ? linkUrls.filter((u) => !(targetContent || "").includes(u))
-        : [];
-    const archiveText = [targetContent, ...missingLinks].filter(Boolean).join("\n").trim();
+    // 2. Пересылаем медиа в архив (если были только embed-ссылки без файлов — добавляем их в текст)
+    const extraLinks = filesToForward.length === 0 ? embedMediaUrls.join("\n") : "";
+    const archiveText = [targetContent, extraLinks].filter(Boolean).join("\n").trim();
 
     const archivedMsg = await archiveChannel.send({
       content: archiveText || undefined,
       files: filesToForward
     });
 
-    // Удаляем оригинальный пост из треда
+    // 3. Удаляем оригинальный пост из треда
     await message.delete().catch((err) => {
       console.error("Не удалось удалить оригинал поста:", err.message);
     });
 
-    // Временное уведомление автору
+    // 4. Отправляем временное уведомление автору в исходный тред и удаляем через 10 сек
     const notice = await message.channel.send({
       content: `⏳ <@${message.author.id}>, your request for post has been accepted and is under review by the moderators !`
     });
     setTimeout(() => notice.delete().catch(() => {}), 10000);
 
-    // Если были прикреплены файлы — берём их URL из архива, иначе передаём найденные GIF/медиа-ссылки
-    const finalAttachments =
-      archivedMsg.attachments.size > 0
-        ? archivedMsg.attachments.map((a) => a.url)
-        : linkUrls;
-
+    // 5. Отправляем в Make ID архивного сообщения (для Get a Message) и все данные заявки
     const payload = {
       event_type: "new_post",
       category: threadConfig.category,
@@ -222,7 +193,7 @@ client.on("messageCreate", async (message) => {
       content: targetContent || "",
       author_id: message.author.id,
       author_username: message.author.username,
-      attachments: finalAttachments,
+      attachments: archivedMsg.attachments.map((a) => a.url),
       media_count: allMediaUrls.length,
       created_at: message.createdAt.toISOString()
     };
@@ -256,10 +227,10 @@ client.on("interactionCreate", async (interaction) => {
       custom_id: interaction.customId,
       values: interaction.isAnySelectMenu() ? interaction.values : [],
       user_id: interaction.user.id,
-      user_username: interaction.user.username,
-      guild_id: interaction.guildId,
+      username: interaction.user.username,
       channel_id: interaction.channelId,
-      message_id: interaction.message.id
+      message_id: interaction.message.id,
+      guild_id: interaction.guildId
     };
 
     await fetch(MAKE_WEBHOOK_URL, {
@@ -267,8 +238,10 @@ client.on("interactionCreate", async (interaction) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
+
+    console.log(`🔘 Взаимодействие [${interaction.customId}] отправлено в Make`);
   } catch (err) {
-    console.error("❌ Ошибка при обработке нажатия кнопки:", err.message);
+    console.error("❌ Ошибка обработки interactionCreate:", err.message);
   }
 });
 
