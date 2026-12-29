@@ -61,6 +61,11 @@ async function getSheet() {
   return doc.sheetsByIndex[0];
 }
 
+// Вспомогательная функция для безопасного чтения ID без пробелов и апострофов
+function cleanId(val) {
+  return String(val || "").trim().replace(/^'/, "");
+}
+
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -96,16 +101,17 @@ client.on("guildMemberUpdate", async (oldMember, newMember) => {
     const sheet = await getSheet();
     const rows = await sheet.getRows();
 
-    const existingRow = rows.find((row) => row.get("user_id") === newMember.id);
+    const existingRow = rows.find((row) => cleanId(row.get("user_id")) === newMember.id);
 
     if (existingRow) {
-      existingRow.set("role_id", targetRole.id);
+      // Ведущий апостроф (') заставляет Google Sheets хранить 19-значный ID как строку без нулей
+      existingRow.set("role_id", `'${targetRole.id}`);
       await existingRow.save();
       console.log(`🔄 Обновлена роль ${targetRole.id} для ${newMember.user.tag}`);
     } else {
       await sheet.addRow({
-        user_id: newMember.id,
-        role_id: targetRole.id
+        user_id: `'${newMember.id}`,
+        role_id: `'${targetRole.id}`
       });
       console.log(`➕ Добавлена запись: ${newMember.user.tag} -> ${targetRole.id}`);
     }
@@ -124,13 +130,15 @@ client.on("guildMemberAdd", async (member) => {
     const sheet = await getSheet();
     const rows = await sheet.getRows();
 
-    const foundRow = rows.find((row) => row.get("user_id") === member.id);
+    const foundRow = rows.find((row) => cleanId(row.get("user_id")) === member.id);
 
     if (foundRow) {
-      const savedRoleId = foundRow.get("role_id");
-      if (savedRoleId) {
+      const savedRoleId = cleanId(foundRow.get("role_id"));
+      if (savedRoleId && TRACKED_ROLES.includes(savedRoleId)) {
         await member.roles.add(savedRoleId);
         console.log(`✅ Возвращена роль ${savedRoleId} пользователю ${member.user.tag}`);
+      } else if (savedRoleId) {
+        console.warn(`⚠️ В таблице найден некорректный ID роли (${savedRoleId}) для ${member.user.tag}`);
       }
     }
   } catch (err) {
