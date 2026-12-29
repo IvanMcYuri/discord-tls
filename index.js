@@ -127,21 +127,31 @@ client.on("guildMemberUpdate", async (oldMember, newMember) => {
     }
 
     if (!updated) {
-      if (firstEmptyRow !== -1) {
-        sheet.getCell(firstEmptyRow, 0).value = `'${newMember.id}`;
-        sheet.getCell(firstEmptyRow, 1).value = `'${targetRole.id}`;
-        await sheet.saveUpdatedCells();
-        console.log(`➕ Добавлена запись (строка ${firstEmptyRow + 1}): ${newMember.user.tag} -> ${targetRole.id}`);
-      } else {
-        console.warn("⚠️ В таблице закончились пустые строки! Добавьте строки внизу листа.");
+      let targetRow = firstEmptyRow;
+
+      // Если пустых строк не осталось — автоматически добавляем 100 новых строк внизу листа
+      if (targetRow === -1) {
+        targetRow = sheet.rowCount;
+        await sheet.resize({
+          rowCount: sheet.rowCount + 100,
+          columnCount: sheet.columnCount
+        });
+        await sheet.loadCells({
+          startRowIndex: targetRow,
+          endRowIndex: targetRow + 1,
+          startColumnIndex: 0,
+          endColumnIndex: 2
+        });
       }
+
+      sheet.getCell(targetRow, 0).value = `'${newMember.id}`;
+      sheet.getCell(targetRow, 1).value = `'${targetRole.id}`;
+      await sheet.saveUpdatedCells();
+      console.log(`➕ Добавлена запись (строка ${targetRow + 1}): ${newMember.user.tag} -> ${targetRole.id}`);
     } else {
       await sheet.saveUpdatedCells();
       console.log(`🔄 Обновлена роль ${targetRole.id} для ${newMember.user.tag}`);
     }
-  } catch (err) {
-    console.error("❌ Ошибка записи роли в Google Таблицу:", err.message);
-  }
 });
 
 // =========================================================================
