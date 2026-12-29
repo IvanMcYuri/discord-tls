@@ -61,7 +61,7 @@ async function getSheet() {
   return doc.sheetsByIndex[0];
 }
 
-// Вспомогательная функция для безопасного чтения ID без пробелов и апострофов
+// Безопасная очистка ID от пробелов и ведущего апострофа
 function cleanId(val) {
   return String(val || "").trim().replace(/^'/, "");
 }
@@ -80,7 +80,7 @@ const client = new Client({
   ]
 });
 
-client.once("ready", () => {
+client.once("clientReady", () => {
   console.log(`✅ Бот TLS запущен как ${client.user.tag}`);
 });
 
@@ -99,7 +99,6 @@ client.on("guildMemberUpdate", async (oldMember, newMember) => {
 
   try {
     const sheet = await getSheet();
-    // Загружаем только столбцы A (0) и B (1), столбец C (2) не трогаем
     await sheet.loadCells({
       startRowIndex: 0,
       endRowIndex: sheet.rowCount,
@@ -152,6 +151,9 @@ client.on("guildMemberUpdate", async (oldMember, newMember) => {
       await sheet.saveUpdatedCells();
       console.log(`🔄 Обновлена роль ${targetRole.id} для ${newMember.user.tag}`);
     }
+  } catch (err) {
+    console.error("❌ Ошибка записи роли в Google Таблицу:", err.message);
+  }
 });
 
 // =========================================================================
