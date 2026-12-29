@@ -47,7 +47,7 @@ const WATCHED_FORUM_THREADS = {
 };
 
 // Инициализация подключения к Google Таблице
-const SPREADSHEETS_SCOPE = "https://googleapis.com" + "/auth/spreadsheets";
+const SPREADSHEETS_SCOPE = "https://" + "www.googleapis.com" + "/auth/spreadsheets";
 
 const serviceAccountAuth = new JWT({
   email: GOOGLE_CLIENT_EMAIL,
