@@ -85,7 +85,7 @@ client.once("ready", () => {
 });
 
 // =========================================================================
-// 1. ROLE PERSIST: СОХРАНЕНИЕ / ОБНОВЛЕНИЕ РОЛИ В GOOGLE ТАБЛИЦЕ
+// 1. ROLE PERSIST: СОХРАНЕНИЕ / ОБНОВЛЕНИЕ РОЛИ В GOOGLE ТАБЛИЦЕ (СТОЛБЦЫ A и B)
 // =========================================================================
 client.on("guildMemberUpdate", async (oldMember, newMember) => {
   if (newMember.user?.bot || !GOOGLE_SHEET_ID) return;
@@ -99,21 +99,45 @@ client.on("guildMemberUpdate", async (oldMember, newMember) => {
 
   try {
     const sheet = await getSheet();
-    const rows = await sheet.getRows();
+    // Загружаем только столбцы A (0) и B (1), столбец C (2) не трогаем
+    await sheet.loadCells({
+      startRowIndex: 0,
+      endRowIndex: sheet.rowCount,
+      startColumnIndex: 0,
+      endColumnIndex: 2
+    });
 
-    const existingRow = rows.find((row) => cleanId(row.get("user_id")) === newMember.id);
+    let updated = false;
+    let firstEmptyRow = -1;
 
-    if (existingRow) {
-      // Ведущий апостроф (') заставляет Google Sheets хранить 19-значный ID как строку без нулей
-      existingRow.set("role_id", `'${targetRole.id}`);
-      await existingRow.save();
-      console.log(`🔄 Обновлена роль ${targetRole.id} для ${newMember.user.tag}`);
+    for (let r = 1; r < sheet.rowCount; r++) {
+      const userCell = sheet.getCell(r, 0);
+      const roleCell = sheet.getCell(r, 1);
+      const existingUserId = cleanId(userCell.value);
+
+      if (existingUserId === newMember.id) {
+        roleCell.value = `'${targetRole.id}`;
+        updated = true;
+        break;
+      }
+
+      if (!existingUserId && firstEmptyRow === -1) {
+        firstEmptyRow = r;
+      }
+    }
+
+    if (!updated) {
+      if (firstEmptyRow !== -1) {
+        sheet.getCell(firstEmptyRow, 0).value = `'${newMember.id}`;
+        sheet.getCell(firstEmptyRow, 1).value = `'${targetRole.id}`;
+        await sheet.saveUpdatedCells();
+        console.log(`➕ Добавлена запись (строка ${firstEmptyRow + 1}): ${newMember.user.tag} -> ${targetRole.id}`);
+      } else {
+        console.warn("⚠️ В таблице закончились пустые строки! Добавьте строки внизу листа.");
+      }
     } else {
-      await sheet.addRow({
-        user_id: `'${newMember.id}`,
-        role_id: `'${targetRole.id}`
-      });
-      console.log(`➕ Добавлена запись: ${newMember.user.tag} -> ${targetRole.id}`);
+      await sheet.saveUpdatedCells();
+      console.log(`🔄 Обновлена роль ${targetRole.id} для ${newMember.user.tag}`);
     }
   } catch (err) {
     console.error("❌ Ошибка записи роли в Google Таблицу:", err.message);
@@ -128,17 +152,24 @@ client.on("guildMemberAdd", async (member) => {
 
   try {
     const sheet = await getSheet();
-    const rows = await sheet.getRows();
+    await sheet.loadCells({
+      startRowIndex: 0,
+      endRowIndex: sheet.rowCount,
+      startColumnIndex: 0,
+      endColumnIndex: 2
+    });
 
-    const foundRow = rows.find((row) => cleanId(row.get("user_id")) === member.id);
-
-    if (foundRow) {
-      const savedRoleId = cleanId(foundRow.get("role_id"));
-      if (savedRoleId && TRACKED_ROLES.includes(savedRoleId)) {
-        await member.roles.add(savedRoleId);
-        console.log(`✅ Возвращена роль ${savedRoleId} пользователю ${member.user.tag}`);
-      } else if (savedRoleId) {
-        console.warn(`⚠️ В таблице найден некорректный ID роли (${savedRoleId}) для ${member.user.tag}`);
+    for (let r = 1; r < sheet.rowCount; r++) {
+      const existingUserId = cleanId(sheet.getCell(r, 0).value);
+      if (existingUserId === member.id) {
+        const savedRoleId = cleanId(sheet.getCell(r, 1).value);
+        if (savedRoleId && TRACKED_ROLES.includes(savedRoleId)) {
+          await member.roles.add(savedRoleId);
+          console.log(`✅ Возвращена роль ${savedRoleId} пользователю ${member.user.tag}`);
+        } else if (savedRoleId) {
+          console.warn(`⚠️ В таблице найден некорректный ID роли (${savedRoleId}) для ${member.user.tag}`);
+        }
+        break;
       }
     }
   } catch (err) {
