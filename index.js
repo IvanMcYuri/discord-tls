@@ -1,8 +1,14 @@
 import { Client, GatewayIntentBits, Partials } from "discord.js";
+import { GoogleSpreadsheet } from "google-spreadsheet";
+import { JWT } from "google-auth-library";
 
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const MAKE_WEBHOOK_URL = process.env.MAKE_WEBHOOK_URL;
-const ROLE_PERSIST_WEBHOOK_URL = process.env.ROLE_PERSIST_WEBHOOK_URL || process.env.MAKE_WEBHOOK_URL;
+
+// Данные для Google Таблицы
+const GOOGLE_SHEET_ID = process.env.GOOGLE_SHEET_ID;
+const GOOGLE_CLIENT_EMAIL = process.env.GOOGLE_CLIENT_EMAIL;
+const GOOGLE_PRIVATE_KEY = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n");
 
 // Архивный канал, куда бот пересылает медиа для последующего Get a Message в Make
 const ARCHIVE_CHANNEL_ID = "1579373938146938940";
@@ -14,7 +20,7 @@ const TRACKED_ROLES = [
   "1466452519247941662"
 ];
 
-// Отслеживаемые треды / форумы (7 категорий)
+// Отслеживаемые треды / форумы
 const WATCHED_FORUM_THREADS = {
   "1536981195810930808": { category: "beauty" },
   "1540122247661092916": { category: "pussy" },
@@ -24,8 +30,34 @@ const WATCHED_FORUM_THREADS = {
   "1537352845265739816": { category: "sex" },
   "1540161811968434276": { category: "oral" },
   "1536648141305020427": { category: "music" },
-  "1549569491053187072": { category: "memes" }
+  "1549569491053187072": { category: "memes" },
+  "1544363468654641325": { category: "beauty-tmd" },
+  "1543503684741365840": { category: "pussy-tmd" },
+  "1543504333457330206": { category: "penis-tmd" },
+  "1543504498708709386": { category: "ass-tmd" },
+  "1543504553763405885": { category: "tits-tmd" },
+  "1543505916283068496": { category: "sex-tmd" },
+  "1543504432765992970": { category: "oral-tmd" },
+  "1544335860701601942": { category: "beauty-tnd" },
+  "1544361879789371492": { category: "bbc-tnd" },
+  "1546095999657840820": { category: "ass-tnd" },
+  "1544363019939741777": { category: "tits-tnd" },
+  "1544362810891575356": { category: "anal-tnd" },
+  "1544364440328208475": { category: "oral-tnd" }
 };
+
+// Инициализация подключения к Google Таблице
+const serviceAccountAuth = new JWT({
+  email: GOOGLE_CLIENT_EMAIL,
+  key: GOOGLE_PRIVATE_KEY,
+  scopes: ["https://googleapis.com"]
+});
+
+async function getSheet() {
+  const doc = new GoogleSpreadsheet(GOOGLE_SHEET_ID, serviceAccountAuth);
+  await doc.loadInfo();
+  return doc.sheetsByIndex[0];
+}
 
 const client = new Client({
   intents: [
@@ -46,60 +78,66 @@ client.once("ready", () => {
 });
 
 // =========================================================================
-// 1. ROLE PERSIST: СОХРАНЕНИЕ РОЛИ ПРИ ВЫДАЧЕ
+// 1. ROLE PERSIST: СОХРАНЕНИЕ / ОБНОВЛЕНИЕ РОЛИ В GOOGLE ТАБЛИЦЕ
 // =========================================================================
 client.on("guildMemberUpdate", async (oldMember, newMember) => {
-  if (newMember.user?.bot || !ROLE_PERSIST_WEBHOOK_URL) return;
+  if (newMember.user?.bot || !GOOGLE_SHEET_ID) return;
 
   const addedRoles = newMember.roles.cache.filter(
     (role) => !oldMember.roles.cache.has(role.id) && TRACKED_ROLES.includes(role.id)
   );
 
   if (addedRoles.size === 0) return;
-
   const targetRole = addedRoles.first();
 
   try {
-    await fetch(ROLE_PERSIST_WEBHOOK_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        event_type: "role_save",
-        action: "save",
-        guild_id: newMember.guild.id,
+    const sheet = await getSheet();
+    const rows = await sheet.getRows();
+
+    const existingRow = rows.find((row) => row.get("user_id") === newMember.id);
+
+    if (existingRow) {
+      existingRow.set("role_id", targetRole.id);
+      await existingRow.save();
+      console.log(`🔄 Обновлена роль ${targetRole.id} для ${newMember.user.tag}`);
+    } else {
+      await sheet.addRow({
         user_id: newMember.id,
         role_id: targetRole.id
-      })
-    });
+      });
+      console.log(`➕ Добавлена запись: ${newMember.user.tag} -> ${targetRole.id}`);
+    }
   } catch (err) {
-    console.error("❌ Ошибка отправки role_save:", err.message);
+    console.error("❌ Ошибка записи роли в Google Таблицу:", err.message);
   }
 });
 
 // =========================================================================
-// 2. ROLE PERSIST: ПРОВЕРКА РОЛИ ПРИ ВХОДЕ НА СЕРВЕР
+// 2. ROLE PERSIST: ПРОВЕРКА И ВЫДАЧА РОЛИ ПРИ ВХОДЕ НА СЕРВЕР
 // =========================================================================
 client.on("guildMemberAdd", async (member) => {
-  if (member.user?.bot || !ROLE_PERSIST_WEBHOOK_URL) return;
+  if (member.user?.bot || !GOOGLE_SHEET_ID) return;
 
   try {
-    await fetch(ROLE_PERSIST_WEBHOOK_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        event_type: "role_check",
-        action: "check",
-        guild_id: member.guild.id,
-        user_id: member.id
-      })
-    });
+    const sheet = await getSheet();
+    const rows = await sheet.getRows();
+
+    const foundRow = rows.find((row) => row.get("user_id") === member.id);
+
+    if (foundRow) {
+      const savedRoleId = foundRow.get("role_id");
+      if (savedRoleId) {
+        await member.roles.add(savedRoleId);
+        console.log(`✅ Возвращена роль ${savedRoleId} пользователю ${member.user.tag}`);
+      }
+    }
   } catch (err) {
-    console.error("❌ Ошибка отправки role_check:", err.message);
+    console.error("❌ Ошибка проверки/выдачи роли при входе:", err.message);
   }
 });
 
 // =========================================================================
-// 3. ПРЕДМОДЕРАЦИЯ МЕДИА: ПЕРЕСЫЛКА В АРХИВ 1579336153474146424 + MAKE
+// 3. ПРЕДМОДЕРАЦИЯ МЕДИА: ПЕРЕСЫЛКА В АРХИВ + MAKE
 // =========================================================================
 client.on("messageCreate", async (message) => {
   if (message.author?.bot || message.webhookId || message.system) return;
@@ -110,13 +148,11 @@ client.on("messageCreate", async (message) => {
 
   if (!threadConfig) return;
 
-  // Учитываем пересланные посты (messageSnapshots) и обычные посты (в т.ч. с несколькими файлами)
   const forwarded = message.messageSnapshots?.first();
   const targetAttachments = forwarded ? forwarded.attachments : message.attachments;
   const targetEmbeds = forwarded ? forwarded.embeds : message.embeds;
   const targetContent = forwarded ? forwarded.content : message.content;
 
-  // Собираем файлы вложений (с сохранением оригинальных имён файлов)
   const filesToForward = targetAttachments
     ? [...targetAttachments.values()].map((a) => ({
         attachment: a.url,
@@ -124,7 +160,6 @@ client.on("messageCreate", async (message) => {
       }))
     : [];
 
-  // Собираем медиа-ссылки из эмбедов (если медиа вставлено ссылкой)
   const embedMediaUrls = targetEmbeds
     ? targetEmbeds
         .map((e) => e.video?.url || e.image?.url || e.thumbnail?.url)
@@ -135,7 +170,6 @@ client.on("messageCreate", async (message) => {
     ...new Set([...filesToForward.map((f) => f.attachment), ...embedMediaUrls])
   ];
 
-  // Если медиа нет (просто текст) — удаляем сообщение и выводим временное предупреждение
   if (allMediaUrls.length === 0) {
     try {
       await message.delete();
@@ -150,7 +184,6 @@ client.on("messageCreate", async (message) => {
   }
 
   try {
-    // 1. Получаем архивный канал 1579336153474146424
     const archiveChannel =
       message.guild.channels.cache.get(ARCHIVE_CHANNEL_ID) ||
       (await message.guild.channels.fetch(ARCHIVE_CHANNEL_ID));
@@ -160,7 +193,6 @@ client.on("messageCreate", async (message) => {
       return;
     }
 
-    // 2. Пересылаем медиа в архив (если были только embed-ссылки без файлов — добавляем их в текст)
     const extraLinks = filesToForward.length === 0 ? embedMediaUrls.join("\n") : "";
     const archiveText = [targetContent, extraLinks].filter(Boolean).join("\n").trim();
 
@@ -169,18 +201,15 @@ client.on("messageCreate", async (message) => {
       files: filesToForward
     });
 
-    // 3. Удаляем оригинальный пост из треда
     await message.delete().catch((err) => {
       console.error("Не удалось удалить оригинал поста:", err.message);
     });
 
-    // 4. Отправляем временное уведомление автору в исходный тред и удаляем через 10 сек
     const notice = await message.channel.send({
       content: `⏳ <@${message.author.id}>, your request for post has been accepted and is under review by the moderators !`
     });
     setTimeout(() => notice.delete().catch(() => {}), 10000);
 
-    // 5. Отправляем в Make ID архивного сообщения (для Get a Message) и все данные заявки
     const payload = {
       event_type: "new_post",
       category: threadConfig.category,
