@@ -170,14 +170,14 @@ client.on("guildMemberUpdate", async (oldMember, newMember) => {
 });
 
 // =========================================================================
-// 2. ВХОД НА СЕРВЕР: ПРИВЕТСТВИЕ В ЛС, СООБЩЕНИЕ В КАНАЛ И ВОЗВРАТ РОЛИ
+// 2. ВХОД НА СЕРВЕР: ПРИВЕТСТВИЕ В ЛС, СООБЩЕНИЕ В КАНАЛ (V2) И ВОЗВРАТ РОЛИ
 // =========================================================================
 client.on("guildMemberAdd", async (member) => {
   if (member.user?.bot) return;
 
   // --- А. Приветствие в ЛС и в канал (только для целевого сервера) ---
   if (member.guild.id === TARGET_GUILD_ID) {
-    // 1. Отправка личного сообщения (ЛС)
+    // 1. Отправка обычного личного сообщения (ЛС)
     try {
       await member.send({
         content: `## ❝ 𝐺𝑟𝑒𝑒𝑡𝑖𝑛𝑔𝑠 *<@${member.id}>* ❞ 𝐷𝑜𝑛'𝑡 𝑓𝑜𝑟𝑔𝑒𝑡 𝑡𝑜 𝑓𝑖𝑙𝑙 𝑜𝑢𝑡 𝑜𝑢𝑟 __[𝐐𝐔𝐄𝐒𝐓𝐈𝐎𝐍𝐍𝐀𝐈𝐑𝐄](https://discord.com/channels/1326614324067700746/1326864595972788266/1540928636000014378)__ 𝑡𝑜 𝑔𝑒𝑡 𝑎𝑐𝑐𝑒𝑠𝑠 𝑡𝑜 𝑡ℎ𝑒 𝑠𝑒𝑟𝑣𝑒𝑟`
@@ -187,7 +187,7 @@ client.on("guildMemberAdd", async (member) => {
       console.warn(`⚠️ Не удалось отправить ЛС пользователю ${member.user.tag} (возможно, ЛС закрыты):`, err.message);
     }
 
-    // 2. Отправка приветствия в канал 1326614324755693612
+    // 2. Отправка приветствия в канал 1326614324755693612 в формате Components V2
     try {
       const welcomeChannel =
         member.guild.channels.cache.get(WELCOME_CHANNEL_ID) ||
@@ -195,9 +195,20 @@ client.on("guildMemberAdd", async (member) => {
 
       if (welcomeChannel && welcomeChannel.isTextBased()) {
         await welcomeChannel.send({
-          content: `## <:arrow_right:1588063953089470474> ❝ 𝐺𝑟𝑒𝑒𝑡𝑖𝑛𝑔𝑠 *<@${member.id}>* ❞ - 𝑈𝑠𝑒 𝑐𝑜𝑚𝑚𝑎𝑛𝑑 \`/bump\` 𝑏𝑦 *<@235148962103951360>* 𝑎𝑛𝑑 *<@1222548162741538938>* 𝑡𝑜 𝑔𝑒𝑡 𝑎 *<@&1539357198004650005>* 𝑟𝑜𝑙𝑒 𝑡ℎ𝑎𝑡 𝑝𝑢𝑡𝑠 𝑦𝑜𝑢 𝑎𝑏𝑜𝑣𝑒 𝑜𝑡ℎ𝑒𝑟𝑠 𝑎𝑛𝑑 𝑔𝑖𝑣𝑒𝑠 𝑦𝑜𝑢 𝑎𝑐𝑐𝑒𝑠𝑠 𝑡𝑜 🔒︎𝐃𝐄𝐕𝐋𝐎𝐆 𝑓𝑜𝑟 𝑎 𝑙𝑖𝑚𝑖𝑡𝑒𝑑 𝑡𝑖𝑚𝑒, 𝑜𝑟 𝑗𝑢𝑠𝑡 𝑡𝑜 𝑠𝑢𝑝𝑝𝑜𝑟𝑡 𝑜𝑢𝑟 𝑠𝑒𝑟𝑣𝑒𝑟`
+          flags: 32768,
+          components: [
+            {
+              type: 17,
+              components: [
+                {
+                  type: 10,
+                  content: `## <:arrow_right:1588063953089470474> ❝ 𝐺𝑟𝑒𝑒𝑡𝑖𝑛𝑔𝑠 *<@${member.id}>* ❞ - 𝑈𝑠𝑒 𝑐𝑜𝑚𝑚𝑎𝑛𝑑 \`/bump\` 𝑏𝑦 *<@235148962103951360>* 𝑎𝑛𝑑 *<@1222548162741538938>* 𝑡𝑜 𝑔𝑒𝑡 𝑎 *<@&1539357198004650005>* 𝑟𝑜𝑙𝑒 𝑡ℎ𝑎𝑡 𝑝𝑢𝑡𝑠 𝑦𝑜𝑢 𝑎𝑏𝑜𝑣𝑒 𝑜𝑡ℎ𝑒𝑟𝑠 𝑎𝑛𝑑 𝑔𝑖𝑣𝑒𝑠 𝑦𝑜𝑢 𝑎𝑐𝑐𝑒𝑠𝑠 𝑡𝑜 🔒︎𝐃𝐄𝐕𝐋𝐎𝐆 𝑓𝑜𝑟 𝑎 𝑙𝑖𝑚𝑖𝑡𝑒𝑑 𝑡𝑖𝑚𝑒, 𝑜𝑟 𝑗𝑢𝑠𝑡 𝑡𝑜 𝑠𝑢𝑝𝑝𝑜𝑟𝑡 𝑜𝑢𝑟 𝑠𝑒𝑟𝑣𝑒𝑟`
+                }
+              ]
+            }
+          ]
         });
-        console.log(`👋 Приветствие в канале отправлено для ${member.user.tag}`);
+        console.log(`👋 Приветствие (Components V2) в канале отправлено для ${member.user.tag}`);
       }
     } catch (err) {
       console.error("❌ Ошибка отправки приветствия в канал:", err.message);
@@ -235,7 +246,7 @@ client.on("guildMemberAdd", async (member) => {
 });
 
 // =========================================================================
-// 3. ВЫХОД С СЕРВЕРА: ПРОЩАЛЬНОЕ СООБЩЕНИЕ В КАНАЛ
+// 3. ВЫХОД С СЕРВЕРА: ПРОЩАЛЬНОЕ СООБЩЕНИЕ В КАНАЛ (V2)
 // =========================================================================
 client.on("guildMemberRemove", async (member) => {
   if (member.user?.bot) return;
@@ -251,9 +262,20 @@ client.on("guildMemberRemove", async (member) => {
       const memberCount = member.guild.memberCount;
 
       await welcomeChannel.send({
-        content: `## <:arrow_left:1588063939143540868> ❝ 𝐹𝑎𝑟𝑒𝑤𝑒𝑙𝑙 *${username}* 𝑊𝑒'𝑙𝑙 𝑚𝑖𝑠𝑠 𝑦𝑜𝑢. ❞\n-# __*${memberCount}*__ 𝑎𝑟𝑒 𝑠𝑡𝑢𝑑𝑦𝑖𝑛𝑔 𝑛𝑜𝑤 ❞`
+        flags: 32768,
+        components: [
+          {
+            type: 17,
+            components: [
+              {
+                type: 10,
+                content: `## <:arrow_left:1588063939143540868> ❝ 𝐹𝑎𝑟𝑒𝑤𝑒𝑙𝑙 *${username}* 𝑊𝑒'𝑙𝑙 𝑚𝑖𝑠𝑠 𝑦𝑜𝑢. ❞\n-# __*${memberCount}*__ 𝑎𝑟𝑒 𝑠𝑡𝑢𝑑𝑦𝑖𝑛𝑔 𝑛𝑜𝑤 ❞`
+              }
+            ]
+          }
+        ]
       });
-      console.log(`🚪 Прощальное сообщение отправлено для ${username}`);
+      console.log(`🚪 Прощальное сообщение (Components V2) отправлено для ${username}`);
     }
   } catch (err) {
     console.error("❌ Ошибка отправки прощального сообщения:", err.message);
