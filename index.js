@@ -10,8 +10,8 @@ const GOOGLE_SHEET_ID = process.env.GOOGLE_SHEET_ID;
 const GOOGLE_CLIENT_EMAIL = process.env.GOOGLE_CLIENT_EMAIL;
 const GOOGLE_PRIVATE_KEY = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n");
 
-// Архивный канал, куда бот пересылает медиа для последующего Get a Message в Make
-const ARCHIVE_CHANNEL_ID = "1579373938146938940";
+// Архивная ветка (внутри канала 1588055465034784770), куда бот пересылает медиа
+const ARCHIVE_CHANNEL_ID = "1588055573922975781";
 
 // 3 роли для функции Role Persist
 const TRACKED_ROLES = [
@@ -198,7 +198,7 @@ client.on("guildMemberAdd", async (member) => {
 });
 
 // =========================================================================
-// 3. ПРЕДМОДЕРАЦИЯ МЕДИА: ПЕРЕСЫЛКА В АРХИВ + MAKE
+// 3. ПРЕДМОДЕРАЦИЯ МЕДИА: ПЕРЕСЫЛКА В АРХИВНУЮ ВЕТКУ + MAKE
 // =========================================================================
 client.on("messageCreate", async (message) => {
   if (message.author?.bot || message.webhookId || message.system) return;
@@ -250,8 +250,12 @@ client.on("messageCreate", async (message) => {
       (await message.guild.channels.fetch(ARCHIVE_CHANNEL_ID));
 
     if (!archiveChannel || !archiveChannel.isTextBased()) {
-      console.error(`❌ Архивный канал ${ARCHIVE_CHANNEL_ID} не найден`);
+      console.error(`❌ Архивная ветка ${ARCHIVE_CHANNEL_ID} не найдена`);
       return;
+    }
+
+    if (archiveChannel.isThread() && archiveChannel.archived) {
+      await archiveChannel.setArchived(false).catch(() => {});
     }
 
     const extraLinks = filesToForward.length === 0 ? embedMediaUrls.join("\n") : "";
@@ -275,6 +279,7 @@ client.on("messageCreate", async (message) => {
       event_type: "new_post",
       category: threadConfig.category,
       archive_channel_id: ARCHIVE_CHANNEL_ID,
+      archive_parent_channel_id: archiveChannel.parentId || null,
       archive_message_id: archivedMsg.id,
       thread_id: message.channelId,
       parent_forum_id: message.channel?.parentId || null,
@@ -295,10 +300,10 @@ client.on("messageCreate", async (message) => {
     });
 
     console.log(
-      `📤 Пост [${threadConfig.category}] переслан в архив (ID: ${archivedMsg.id}) и отправлен в Make`
+      `📤 Пост [${threadConfig.category}] переслан в архивную ветку (ID: ${archivedMsg.id}) и отправлен в Make`
     );
   } catch (err) {
-    console.error("❌ Ошибка при пересылке в архив или отправке в Make:", err.message);
+    console.error("❌ Ошибка при пересылке в архивную ветку или отправке в Make:", err.message);
   }
 });
 
