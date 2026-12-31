@@ -5,6 +5,10 @@ import { JWT } from "google-auth-library";
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const MAKE_WEBHOOK_URL = process.env.MAKE_WEBHOOK_URL;
 
+// ID сервера и канала для приветствий / прощаний
+const TARGET_GUILD_ID = "1326614324067700746";
+const WELCOME_CHANNEL_ID = "1326614324755693612";
+
 // Данные для Google Таблицы
 const GOOGLE_SHEET_ID = process.env.GOOGLE_SHEET_ID;
 const GOOGLE_CLIENT_EMAIL = process.env.GOOGLE_CLIENT_EMAIL;
@@ -75,6 +79,7 @@ const client = new Client({
   ],
   partials: [
     Partials.GuildMember,
+    Partials.User,
     Partials.Message,
     Partials.Channel
   ]
@@ -165,10 +170,42 @@ client.on("guildMemberUpdate", async (oldMember, newMember) => {
 });
 
 // =========================================================================
-// 2. ROLE PERSIST: ПРОВЕРКА И ВЫДАЧА РОЛИ ПРИ ВХОДЕ НА СЕРВЕР
+// 2. ВХОД НА СЕРВЕР: ПРИВЕТСТВИЕ В ЛС, СООБЩЕНИЕ В КАНАЛ И ВОЗВРАТ РОЛИ
 // =========================================================================
 client.on("guildMemberAdd", async (member) => {
-  if (member.user?.bot || !GOOGLE_SHEET_ID) return;
+  if (member.user?.bot) return;
+
+  // --- А. Приветствие в ЛС и в канал (только для целевого сервера) ---
+  if (member.guild.id === TARGET_GUILD_ID) {
+    // 1. Отправка личного сообщения (ЛС)
+    try {
+      await member.send({
+        content: `## ❝ 𝐺𝑟𝑒𝑒𝑡𝑖𝑛𝑔𝑠 *<@${member.id}>* ❞ 𝐷𝑜𝑛'𝑡 𝑓𝑜𝑟𝑔𝑒𝑡 𝑡𝑜 𝑓𝑖𝑙𝑙 𝑜𝑢𝑡 𝑜𝑢𝑟 __[𝐐𝐔𝐄𝐒𝐓𝐈𝐎𝐍𝐍𝐀𝐈𝐑𝐄](https://discord.com/channels/1326614324067700746/1326864595972788266/1540928636000014378)__ 𝑡𝑜 𝑔𝑒𝑡 𝑎𝑐𝑐𝑒𝑠𝑠 𝑡𝑜 𝑡ℎ𝑒 𝑠𝑒𝑟𝑣𝑒𝑟`
+      });
+      console.log(`✉️ Приветственное ЛС отправлено пользователю ${member.user.tag}`);
+    } catch (err) {
+      console.warn(`⚠️ Не удалось отправить ЛС пользователю ${member.user.tag} (возможно, ЛС закрыты):`, err.message);
+    }
+
+    // 2. Отправка приветствия в канал 1326614324755693612
+    try {
+      const welcomeChannel =
+        member.guild.channels.cache.get(WELCOME_CHANNEL_ID) ||
+        (await member.guild.channels.fetch(WELCOME_CHANNEL_ID));
+
+      if (welcomeChannel && welcomeChannel.isTextBased()) {
+        await welcomeChannel.send({
+          content: `## <:arrow_right:1588063953089470474> ❝ 𝐺𝑟𝑒𝑒𝑡𝑖𝑛𝑔𝑠 *<@${member.id}>* ❞ - 𝑈𝑠𝑒 𝑐𝑜𝑚𝑚𝑎𝑛𝑑 \`/bump\` 𝑏𝑦 *<@235148962103951360>* 𝑎𝑛𝑑 *<@1222548162741538938>* 𝑡𝑜 𝑔𝑒𝑡 𝑎 *<@&1539357198004650005>* 𝑟𝑜𝑙𝑒 𝑡ℎ𝑎𝑡 𝑝𝑢𝑡𝑠 𝑦𝑜𝑢 𝑎𝑏𝑜𝑣𝑒 𝑜𝑡ℎ𝑒𝑟𝑠 𝑎𝑛𝑑 𝑔𝑖𝑣𝑒𝑠 𝑦𝑜𝑢 𝑎𝑐𝑐𝑒𝑠𝑠 𝑡𝑜 🔒︎𝐃𝐄𝐕𝐋𝐎𝐆 𝑓𝑜𝑟 𝑎 𝑙𝑖𝑚𝑖𝑡𝑒𝑑 𝑡𝑖𝑚𝑒, 𝑜𝑟 𝑗𝑢𝑠𝑡 𝑡𝑜 𝑠𝑢𝑝𝑝𝑜𝑟𝑡 𝑜𝑢𝑟 𝑠𝑒𝑟𝑣𝑒𝑟`
+        });
+        console.log(`👋 Приветствие в канале отправлено для ${member.user.tag}`);
+      }
+    } catch (err) {
+      console.error("❌ Ошибка отправки приветствия в канал:", err.message);
+    }
+  }
+
+  // --- Б. Role Persist: Проверка и выдача роли из Google Таблицы ---
+  if (!GOOGLE_SHEET_ID) return;
 
   try {
     const sheet = await getSheet();
@@ -198,7 +235,33 @@ client.on("guildMemberAdd", async (member) => {
 });
 
 // =========================================================================
-// 3. ПРЕДМОДЕРАЦИЯ МЕДИА: ПЕРЕСЫЛКА В АРХИВНУЮ ВЕТКУ + MAKE
+// 3. ВЫХОД С СЕРВЕРА: ПРОЩАЛЬНОЕ СООБЩЕНИЕ В КАНАЛ
+// =========================================================================
+client.on("guildMemberRemove", async (member) => {
+  if (member.user?.bot) return;
+  if (member.guild.id !== TARGET_GUILD_ID) return;
+
+  try {
+    const welcomeChannel =
+      member.guild.channels.cache.get(WELCOME_CHANNEL_ID) ||
+      (await member.guild.channels.fetch(WELCOME_CHANNEL_ID));
+
+    if (welcomeChannel && welcomeChannel.isTextBased()) {
+      const username = member.user?.username || "Unknown";
+      const memberCount = member.guild.memberCount;
+
+      await welcomeChannel.send({
+        content: `## <:arrow_left:1588063939143540868> ❝ 𝐹𝑎𝑟𝑒𝑤𝑒𝑙𝑙 *${username}* 𝑊𝑒'𝑙𝑙 𝑚𝑖𝑠𝑠 𝑦𝑜𝑢. ❞\n-# __*${memberCount}*__ 𝑎𝑟𝑒 𝑠𝑡𝑢𝑑𝑦𝑖𝑛𝑔 𝑛𝑜𝑤 ❞`
+      });
+      console.log(`🚪 Прощальное сообщение отправлено для ${username}`);
+    }
+  } catch (err) {
+    console.error("❌ Ошибка отправки прощального сообщения:", err.message);
+  }
+});
+
+// =========================================================================
+// 4. ПРЕДМОДЕРАЦИЯ МЕДИА: ПЕРЕСЫЛКА В АРХИВНУЮ ВЕТКУ + MAKE
 // =========================================================================
 client.on("messageCreate", async (message) => {
   if (message.author?.bot || message.webhookId || message.system) return;
@@ -308,7 +371,7 @@ client.on("messageCreate", async (message) => {
 });
 
 // =========================================================================
-// 4. НАЖАТИЯ КНОПОК И ВЫБОР В МЕНЮ -> ОТПРАВКА В MAKE
+// 5. НАЖАТИЯ КНОПОК И ВЫБОР В МЕНЮ -> ОТПРАВКА В MAKE
 // =========================================================================
 client.on("interactionCreate", async (interaction) => {
   if (!interaction.isButton() && !interaction.isAnySelectMenu()) return;
