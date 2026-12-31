@@ -196,6 +196,11 @@ client.on("guildMemberAdd", async (member) => {
       if (welcomeChannel && welcomeChannel.isTextBased()) {
         await welcomeChannel.send({
           flags: 32768,
+          allowedMentions: {
+            users: [member.id],
+            roles: [],
+            repliedUser: false
+          },
           components: [
             {
               type: 17,
@@ -213,7 +218,6 @@ client.on("guildMemberAdd", async (member) => {
     } catch (err) {
       console.error("❌ Ошибка отправки приветствия в канал:", err.message);
     }
-  }
 
   // --- Б. Role Persist: Проверка и выдача роли из Google Таблицы ---
   if (!GOOGLE_SHEET_ID) return;
