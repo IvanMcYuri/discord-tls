@@ -61,9 +61,9 @@ async function getSheet() {
   return doc.sheetsByIndex[0];
 }
 
-// Безопасная очистка ID от пробелов и ведущего апострофа
+// Безопасная очистка ID от пробелов и случайных ведущих апострофов (для старых записей)
 function cleanId(val) {
-  return String(val || "").trim().replace(/^'/, "");
+  return String(val || "").trim().replace(/^'+/, "");
 }
 
 const client = new Client({
@@ -115,7 +115,8 @@ client.on("guildMemberUpdate", async (oldMember, newMember) => {
       const existingUserId = cleanId(userCell.value);
 
       if (existingUserId === newMember.id) {
-        roleCell.value = `'${targetRole.id}`;
+        roleCell.value = String(targetRole.id);
+        roleCell.numberFormat = { type: "TEXT" };
         updated = true;
         break;
       }
@@ -143,8 +144,15 @@ client.on("guildMemberUpdate", async (oldMember, newMember) => {
         });
       }
 
-      sheet.getCell(targetRow, 0).value = `'${newMember.id}`;
-      sheet.getCell(targetRow, 1).value = `'${targetRole.id}`;
+      const newUserCell = sheet.getCell(targetRow, 0);
+      const newRoleCell = sheet.getCell(targetRow, 1);
+
+      newUserCell.value = String(newMember.id);
+      newUserCell.numberFormat = { type: "TEXT" };
+
+      newRoleCell.value = String(targetRole.id);
+      newRoleCell.numberFormat = { type: "TEXT" };
+
       await sheet.saveUpdatedCells();
       console.log(`➕ Добавлена запись (строка ${targetRow + 1}): ${newMember.user.tag} -> ${targetRole.id}`);
     } else {
