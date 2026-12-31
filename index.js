@@ -218,6 +218,7 @@ client.on("guildMemberAdd", async (member) => {
     } catch (err) {
       console.error("❌ Ошибка отправки приветствия в канал:", err.message);
     }
+  }
 
   // --- Б. Role Persist: Проверка и выдача роли из Google Таблицы ---
   if (!GOOGLE_SHEET_ID) return;
@@ -267,6 +268,9 @@ client.on("guildMemberRemove", async (member) => {
 
       await welcomeChannel.send({
         flags: 32768,
+        allowedMentions: {
+          parse: []
+        },
         components: [
           {
             type: 17,
