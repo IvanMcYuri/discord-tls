@@ -204,6 +204,7 @@ client.on("guildMemberAdd", async (member) => {
           components: [
             {
               type: 17,
+              accent_color: 14628924,
               components: [
                 {
                   type: 10,
@@ -274,6 +275,7 @@ client.on("guildMemberRemove", async (member) => {
         components: [
           {
             type: 17,
+            accent_color: 6021704,
             components: [
               {
                 type: 10,
