@@ -277,7 +277,7 @@ client.on("guildMemberRemove", async (member) => {
             components: [
               {
                 type: 10,
-                content: `## <:arrow_left:1588063939143540868> ❝ 𝐹𝑎𝑟𝑒𝑤𝑒𝑙𝑙 *<@${member.id}>* 𝑊𝑒'𝑙𝑙 𝑚𝑖𝑠𝑠 𝑦𝑜𝑢. ❞\n-# __*${memberCount}*__ 𝑎𝑟𝑒 𝑠𝑡𝑢𝑑𝑦𝑖𝑛𝑔 𝑛𝑜𝑤 ❞`
+                content: `## <:arrow_left:1588063939143540868> ❝ 𝐹𝑎𝑟𝑒𝑤𝑒𝑙𝑙 *<@${member.id}>* 𝑊𝑒'𝑙𝑙 𝑚𝑖𝑠𝑠 𝑦𝑜𝑢. ❞\n-# __*${memberCount}*__ 𝑎𝑟𝑒 𝑠𝑡𝑢𝑑𝑦𝑖𝑛𝑔 𝑛𝑜𝑤`
               }
             ]
           }
