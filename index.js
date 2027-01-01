@@ -275,7 +275,7 @@ client.on("guildMemberRemove", async (member) => {
         components: [
           {
             type: 17,
-            accent_color: 14628924,
+            accent_color: 14627657,
             components: [
               {
                 type: 10,
